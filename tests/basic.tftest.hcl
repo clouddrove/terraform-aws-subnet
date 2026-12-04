@@ -206,3 +206,91 @@ run "invalid_cidr_block_and_ipam_pool_conflict" {
     var.cidr_block,
   ]
 }
+
+run "enable_false_creates_no_resources" {
+  command = plan
+
+  variables {
+    enable              = false
+    type                = "public-private"
+    availability_zones  = ["us-east-1a", "us-east-1b"]
+    cidr_block          = "10.0.0.0/16"
+    nat_gateway_enabled = true
+    enable_flow_log     = true
+  }
+
+  assert {
+    condition     = length(aws_subnet.public) == 0 && length(aws_subnet.private) == 0 && length(aws_nat_gateway.private) == 0 && length(aws_route_table.private) == 0 && length(aws_network_acl.public) == 0 && length(aws_network_acl.private) == 0
+    error_message = "Expected zero resources when enable = false."
+  }
+}
+
+run "invalid_secondary_private_ip_count_on_public_nat" {
+  command = plan
+
+  variables {
+    type                                           = "public-private"
+    availability_zones                             = ["us-east-1a"]
+    cidr_block                                     = "10.0.0.0/16"
+    nat_gateway_enabled                            = true
+    nat_gateway_connectivity_type                  = "public"
+    nat_gateway_secondary_private_ip_address_count = 2
+  }
+
+  expect_failures = [
+    var.nat_gateway_secondary_private_ip_address_count,
+  ]
+}
+
+run "invalid_regional_nat_with_private_connectivity" {
+  command = plan
+
+  variables {
+    type                          = "private"
+    availability_zones            = ["us-east-1a"]
+    cidr_block                    = "10.0.0.0/16"
+    nat_gateway_enabled           = true
+    nat_gateway_availability_mode = "regional"
+    nat_gateway_connectivity_type = "private"
+  }
+
+  expect_failures = [
+    var.nat_gateway_availability_mode,
+  ]
+}
+
+run "invalid_enable_eigw_without_eigw_id" {
+  command = plan
+
+  variables {
+    type               = "private"
+    availability_zones = ["us-east-1a"]
+    cidr_block         = "10.0.0.0/16"
+    ipv6_cidr_block    = "2600:1f18:0000:0000::/56"
+    enable_ipv6        = true
+    enable_eigw        = true
+  }
+
+  expect_failures = [
+    var.enable_eigw,
+  ]
+}
+
+run "invalid_nat_gateway_with_ipv6_native_private_without_nat64" {
+  command = plan
+
+  variables {
+    type                       = "public-private"
+    availability_zones         = ["us-east-1a"]
+    cidr_block                 = "10.0.0.0/16"
+    ipv6_cidr_block            = "2600:1f18:0000:0000::/56"
+    enable_ipv6                = true
+    private_subnet_ipv6_native = true
+    nat_gateway_enabled        = true
+    enable_nat64               = false
+  }
+
+  expect_failures = [
+    var.enable_nat64,
+  ]
+}

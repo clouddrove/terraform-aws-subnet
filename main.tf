@@ -10,7 +10,7 @@ locals {
   public_count                = var.enable && (var.type == "public" || var.type == "public-private") ? local.availability_zone_count : 0
   private_count               = var.enable && (var.type == "private" || var.type == "public-private") ? local.availability_zone_count : 0
   is_regional_nat_gateway     = var.nat_gateway_availability_mode == "regional"
-  nat_gateway_count           = var.enable && var.nat_gateway_enabled && local.private_count > 0 && (local.is_regional_nat_gateway || !(var.type == "public-private" && var.public_subnet_ipv6_native)) ? (local.is_regional_nat_gateway || var.single_nat_gateway ? 1 : local.private_count) : 0
+  nat_gateway_count           = var.enable && var.nat_gateway_enabled && local.private_count > 0 && (!var.private_subnet_ipv6_native || var.enable_nat64) && (local.is_regional_nat_gateway || !(var.type == "public-private" && var.public_subnet_ipv6_native)) ? (local.is_regional_nat_gateway || var.single_nat_gateway ? 1 : local.private_count) : 0
   # When a single NAT Gateway is actually created and shared via single_nat_gateway, only 1 route table is needed —
   # all private subnets associate with index 0. Creating one per AZ produces orphaned tables with no routes.
   private_rt_count = local.private_count > 0 && local.nat_gateway_count == 1 && var.single_nat_gateway ? 1 : local.private_count

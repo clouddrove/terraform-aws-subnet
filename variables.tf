@@ -264,6 +264,11 @@ variable "enable_eigw" {
   type        = bool
   default     = false
   description = "Create a private IPv6 default route (`::/0`) targeting `eigw_id` in private route tables. Requires `enable_ipv6 = true` and `eigw_id`."
+
+  validation {
+    condition     = !var.enable || !var.enable_eigw || (var.enable_ipv6 && var.eigw_id != null && var.eigw_id != "")
+    error_message = "enable_eigw requires enable_ipv6 = true and a non-empty eigw_id."
+  }
 }
 
 variable "eigw_id" {
@@ -439,6 +444,11 @@ variable "nat_gateway_availability_mode" {
     condition     = contains(["zonal", "regional"], var.nat_gateway_availability_mode)
     error_message = "nat_gateway_availability_mode must be `zonal` or `regional`."
   }
+
+  validation {
+    condition     = var.nat_gateway_availability_mode != "regional" || var.nat_gateway_connectivity_type == "public"
+    error_message = "Regional NAT Gateways only support nat_gateway_connectivity_type = \"public\"."
+  }
 }
 
 variable "regional_nat_gateway_address" {
@@ -454,7 +464,12 @@ variable "regional_nat_gateway_address" {
 variable "nat_gateway_secondary_private_ip_address_count" {
   type        = number
   default     = null
-  description = "Number of secondary private IPv4 addresses to assign to each zonal NAT Gateway."
+  description = "Number of secondary private IPv4 addresses to assign to each zonal private NAT Gateway."
+
+  validation {
+    condition     = var.nat_gateway_secondary_private_ip_address_count == null ? true : (var.nat_gateway_connectivity_type == "private" && var.nat_gateway_availability_mode == "zonal" && var.nat_gateway_secondary_private_ip_address_count >= 1)
+    error_message = "nat_gateway_secondary_private_ip_address_count is supported only for zonal private NAT Gateways and must be >= 1."
+  }
 }
 
 variable "public_subnet_assign_ipv6_address_on_creation" {
@@ -535,8 +550,8 @@ variable "enable_nat64" {
   description = "Create a NAT64 IPv6 route (`64:ff9b::/96` by default) in private route tables targeting the NAT Gateway. Requires enable_ipv6 = true and nat_gateway_enabled = true."
 
   validation {
-    condition     = !var.enable || !var.enable_nat64 || (var.enable_ipv6 && var.nat_gateway_enabled)
-    error_message = "enable_nat64 requires enable_ipv6 = true and nat_gateway_enabled = true."
+    condition     = (!var.enable || !var.enable_nat64 || (var.enable_ipv6 && var.nat_gateway_enabled)) && (!var.enable || !var.nat_gateway_enabled || !var.private_subnet_ipv6_native || var.enable_nat64)
+    error_message = "enable_nat64 requires enable_ipv6 = true and nat_gateway_enabled = true, and is required when nat_gateway_enabled = true with private_subnet_ipv6_native = true."
   }
 }
 

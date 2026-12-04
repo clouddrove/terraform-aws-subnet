@@ -140,6 +140,39 @@ module "subnets" {
 
   ##---------------------------------------------------------------------------
   ## Custom Route Table entries.
+  ##
+  ## Two modes — use either or both:
+  ##
+  ## Mode 1 — for_all:
+  ##   Adds the same route to every AZ's route table.
+  ##   Use when all subnets need identical routing.
+  ##
+  ## Mode 2 — per_subnet:
+  ##   Adds different routes to specific AZs only.
+  ##   Key must match the exact AZ name or AZ ID passed in availability_zones / availability_zone_ids.
+  ##   AZs not listed here are untouched.
+  ##   Note: additional_private_routes_per_subnet cannot be combined with single_nat_gateway = true
+  ##   when nat_gateway_enabled = true because all private subnets share one route table.
+  ##
+  ## Both modes are optional — omitting either adds no extra routes.
+  ## All routes are removed when enable = false.
+  ##
+  ## Supported destination keys (set one per route entry):
+  ##   destination_cidr_block      — IPv4 CIDR block
+  ##   destination_ipv6_cidr_block — IPv6 CIDR block
+  ##   destination_prefix_list_id  — Managed prefix list ID
+  ##
+  ## Supported target keys (set only ONE per route entry):
+  ##   gateway_id                — Internet Gateway or VPN Gateway
+  ##   nat_gateway_id            — NAT Gateway
+  ##   transit_gateway_id        — Transit Gateway
+  ##   vpc_peering_connection_id — VPC Peering Connection
+  ##   vpc_endpoint_id           — Gateway Load Balancer Endpoint (cannot be paired with prefix list)
+  ##   network_interface_id      — Elastic Network Interface
+  ##   egress_only_gateway_id    — Egress-Only Internet Gateway (IPv6)
+  ##   carrier_gateway_id        — Carrier Gateway
+  ##   local_gateway_id          — Local Gateway (Outposts)
+  ##   core_network_arn          — Cloud WAN Core Network
   ##---------------------------------------------------------------------------
   additional_public_routes_for_all = [
     {

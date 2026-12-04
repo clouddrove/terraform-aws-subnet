@@ -62,6 +62,8 @@ This table contains both Prerequisites and Providers:
 | **Prerequisite** | [Terraform](https://learn.hashicorp.com/terraform/getting-started/install.html) | >= 1.10.0 |
 | **Provider** | [aws](https://aws.amazon.com/) | >= 6.29.0 |
 
+> **Upgrade Note (v3.0.0):** This release bumps minimum requirements to Terraform `>= 1.10.0` and `hashicorp/aws >= 6.29.0`, and fixes `single_nat_gateway = true` when `nat_gateway_enabled = false` or `type = "public"` (no longer creates a NAT/EIP; creates per-AZ private route tables when NAT is disabled). See [CHANGELOG.md](CHANGELOG.md) for full upgrade details.
+
 
 
 
