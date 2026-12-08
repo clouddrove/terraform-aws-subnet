@@ -16,10 +16,12 @@ provider "aws" {
 #tfsec:ignore:aws-ec2-no-excessive-port-access
 #tfsec:ignore:aws-ec2-no-public-ingress-acl
 module "subnets" {
-  source              = "./../../"
-  name                = "${local.name}-subnet"
-  environment         = local.environment
-  label_order         = local.label_order
+  source = "./../../"
+
+  name        = "${local.name}-subnet"
+  environment = local.environment
+  label_order = local.label_order
+
   nat_gateway_enabled = true
   availability_zones  = ["${local.region}a", "${local.region}b", "${local.region}c"]
   vpc_id              = "vpc-xxxxxxxx"
