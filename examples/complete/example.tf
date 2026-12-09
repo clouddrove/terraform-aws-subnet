@@ -1,3 +1,11 @@
+locals {
+  name        = "clouddrove"
+  environment = "test"
+  region      = "us-east-1"
+  label_order = ["name", "environment"]
+  az_ids      = slice(data.aws_availability_zones.available.zone_ids, 0, 2)
+}
+
 provider "aws" {
   region = local.region
 }
@@ -6,23 +14,16 @@ data "aws_availability_zones" "available" {
   state = "available"
 }
 
-locals {
-  name        = "app"
-  environment = "test"
-  region      = "ca-central-1"
-  az_ids      = slice(data.aws_availability_zones.available.zone_ids, 0, 2)
-}
-
 ##-----------------------------------------------------------------------------
 ## VPC Module call.
 ##-----------------------------------------------------------------------------
 module "vpc" {
   source  = "clouddrove/vpc/aws"
-  version = "2.0.0"
+  version = "2.0.5"
 
-  enable      = true
-  name        = local.name
+  name        = "${local.name}-vpc"
   environment = local.environment
+  label_order = local.label_order
 
   cidr_block                          = "10.0.0.0/16"
   enable_flow_log                     = true
@@ -67,10 +68,10 @@ resource "aws_vpn_gateway" "this" {
 module "subnets" {
   source = "./../../"
 
-  enable      = true
-  name        = local.name
+  name        = "${local.name}-subnet"
   environment = local.environment
   region      = local.region
+  label_order = local.label_order
 
   ##---------------------------------------------------------------------------
   ## Subnet configuration.
@@ -125,6 +126,22 @@ module "subnets" {
       to_port     = 0
       protocol    = "-1"
       cidr_block  = module.vpc.vpc_cidr_block
+    },
+    {
+      rule_number = 110
+      rule_action = "allow"
+      from_port   = 1024
+      to_port     = 65535
+      protocol    = "tcp"
+      cidr_block  = "0.0.0.0/0"
+    },
+    {
+      rule_number = 120
+      rule_action = "allow"
+      from_port   = 1024
+      to_port     = 65535
+      protocol    = "udp"
+      cidr_block  = "0.0.0.0/0"
     }
   ]
   private_outbound_acl_rules = [
@@ -134,7 +151,7 @@ module "subnets" {
       from_port   = 0
       to_port     = 0
       protocol    = "-1"
-      cidr_block  = module.vpc.vpc_cidr_block
+      cidr_block  = "0.0.0.0/0"
     }
   ]
 
@@ -174,6 +191,7 @@ module "subnets" {
   ##   local_gateway_id          — Local Gateway (Outposts)
   ##   core_network_arn          — Cloud WAN Core Network
   ##---------------------------------------------------------------------------
+  # Mode 1: Same route added to ALL public route tables.
   additional_public_routes_for_all = [
     {
       destination_cidr_block = "10.100.0.0/16"
@@ -181,6 +199,8 @@ module "subnets" {
     }
   ]
 
+  # Mode 2: Different route per specific public subnet.
+  # AZ keys must match the availability_zone_ids values above.
   additional_public_routes_per_subnet = {
     (local.az_ids[0]) = [
       {
@@ -202,4 +222,5 @@ module "subnets" {
       gateway_id             = aws_vpn_gateway.this.id
     }
   ]
+
 }

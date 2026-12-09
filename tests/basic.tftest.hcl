@@ -1,3 +1,6 @@
+# Plan-time tests using a mocked AWS provider (no credentials or network needed).
+# Run with: terraform init -backend=false && terraform test
+
 mock_provider "aws" {}
 
 variables {
@@ -232,6 +235,7 @@ run "invalid_secondary_private_ip_count_on_public_nat" {
     type                                           = "public-private"
     availability_zones                             = ["us-east-1a"]
     cidr_block                                     = "10.0.0.0/16"
+    igw_id                                         = "igw-0123456789abcdef0"
     nat_gateway_enabled                            = true
     nat_gateway_connectivity_type                  = "public"
     nat_gateway_secondary_private_ip_address_count = 2
@@ -284,6 +288,7 @@ run "invalid_nat_gateway_with_ipv6_native_private_without_nat64" {
     availability_zones         = ["us-east-1a"]
     cidr_block                 = "10.0.0.0/16"
     ipv6_cidr_block            = "2600:1f18:0000:0000::/56"
+    igw_id                     = "igw-0123456789abcdef0"
     enable_ipv6                = true
     private_subnet_ipv6_native = true
     nat_gateway_enabled        = true
@@ -293,4 +298,130 @@ run "invalid_nat_gateway_with_ipv6_native_private_without_nat64" {
   expect_failures = [
     var.enable_nat64,
   ]
+}
+
+run "public_private_creates_both_tiers" {
+  command = plan
+
+  variables {
+    type               = "public-private"
+    cidr_block         = "10.0.0.0/16"
+    availability_zones = ["eu-west-1a", "eu-west-1b"]
+    igw_id             = "igw-0123456789abcdef0"
+  }
+
+  assert {
+    condition     = length(aws_subnet.public) == 2 && length(aws_subnet.private) == 2
+    error_message = "Expected one public and one private subnet per AZ."
+  }
+}
+
+run "single_nat_gateway_uses_one_nat_and_one_private_route_table" {
+  command = plan
+
+  variables {
+    type                = "public-private"
+    cidr_block          = "10.0.0.0/16"
+    availability_zones  = ["eu-west-1a", "eu-west-1b"]
+    igw_id              = "igw-0123456789abcdef0"
+    nat_gateway_enabled = true
+    single_nat_gateway  = true
+  }
+
+  assert {
+    condition     = length(aws_nat_gateway.private) == 1 && length(aws_route_table.private) == 1
+    error_message = "single_nat_gateway must create exactly one NAT gateway and one private route table."
+  }
+}
+
+run "public_only_creates_no_private_or_nat" {
+  command = plan
+
+  variables {
+    type               = "public"
+    cidr_block         = "10.0.0.0/16"
+    availability_zones = ["eu-west-1a", "eu-west-1b"]
+    igw_id             = "igw-0123456789abcdef0"
+  }
+
+  assert {
+    condition     = length(aws_subnet.public) == 2 && length(aws_subnet.private) == 0 && length(aws_nat_gateway.private) == 0
+    error_message = "type = public must not create private subnets or NAT gateways."
+  }
+}
+
+run "disabled_module_creates_nothing" {
+  command = plan
+
+  variables {
+    enable             = false
+    type               = "public-private"
+    cidr_block         = "10.0.0.0/16"
+    availability_zones = ["eu-west-1a", "eu-west-1b"]
+    igw_id             = "igw-0123456789abcdef0"
+  }
+
+  assert {
+    condition     = length(aws_subnet.public) == 0 && length(aws_subnet.private) == 0
+    error_message = "enable = false must create no resources."
+  }
+}
+
+run "invalid_type_is_rejected" {
+  command = plan
+
+  variables {
+    type               = "bogus"
+    cidr_block         = "10.0.0.0/16"
+    availability_zones = ["eu-west-1a", "eu-west-1b"]
+    igw_id             = "igw-0123456789abcdef0"
+  }
+
+  expect_failures = [var.type]
+}
+
+run "single_nat_does_not_duplicate_additional_private_routes" {
+  command = plan
+
+  variables {
+    type                = "public-private"
+    cidr_block          = "10.0.0.0/16"
+    availability_zones  = ["eu-west-1a", "eu-west-1b"]
+    igw_id              = "igw-0123456789abcdef0"
+    nat_gateway_enabled = true
+    single_nat_gateway  = true
+    additional_private_routes_for_all = [
+      {
+        destination_cidr_block = "10.100.0.0/16"
+        gateway_id             = "vgw-0123456789abcdef0"
+      },
+    ]
+  }
+
+  assert {
+    condition     = length(aws_route.private_additional) == 1
+    error_message = "With one shared private route table the same destination must be created once, not once per AZ."
+  }
+}
+
+run "per_az_nat_keeps_one_additional_private_route_per_az" {
+  command = plan
+
+  variables {
+    type               = "public-private"
+    cidr_block         = "10.0.0.0/16"
+    availability_zones = ["eu-west-1a", "eu-west-1b"]
+    igw_id             = "igw-0123456789abcdef0"
+    additional_private_routes_for_all = [
+      {
+        destination_cidr_block = "10.100.0.0/16"
+        gateway_id             = "vgw-0123456789abcdef0"
+      },
+    ]
+  }
+
+  assert {
+    condition     = length(aws_route.private_additional) == 2
+    error_message = "Each AZ has its own private route table, so each needs its own additional route."
+  }
 }
