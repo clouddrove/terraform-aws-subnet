@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - v3.0.0 (Breaking Changes)
+### :warning: Upgrade Notes
+- **Minimum Version Bump:** Requires Terraform `>= 1.10.0` and `hashicorp/aws >= 6.29.0` (needed for `region` and IPv6 IPAM support).
+- **`single_nat_gateway = true` with `nat_gateway_enabled = false`:** Previously still created 1 NAT Gateway, 1 EIP, and 1 shared private route table. Now creates 0 NAT Gateways/EIPs and 1 private route table per AZ. Existing stacks using this combination will plan to destroy the NAT/EIP and create N-1 private route tables.
+- **`single_nat_gateway = true` with `type = "public"`:** Previously created a NAT Gateway; now creates none.
+- **`*_subnet_ipv6_native = true` with `enable_ipv6 = false`:** Previously silently fell back to IPv4; now fails variable validation.
+
 ## [2.0.0] - 2023-07-31
 ### :sparkles: New Features
 - [`ed62101`](https://github.com/clouddrove/terraform-aws-subnet/commit/ed62101280c6bbfa96b559926070a6c519f3dd44) - updated tfsec.yml file *(commit by [@vibhutigoyal](https://github.com/vibhutigoyal))*
